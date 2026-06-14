@@ -1,0 +1,41 @@
+# VulnAdvisor — reachability-aware dependency triage for Python.
+#
+# Scans on every push to main and on every pull request, then uploads the
+# JSON report to your VulnAdvisor dashboard. On pull requests it also posts one-click,
+# machine-validated fix suggestions in-line using the built-in GITHUB_TOKEN (no GitHub
+# App needed). Only the report leaves CI — never your source code. The setup PR body
+# explains the repository secrets.
+name: VulnAdvisor
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  vulnadvisor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install VulnAdvisor
+        run: pip install vulnadvisor
+      - name: Scan and upload the report
+        env:
+          VULNADVISOR_API_KEY: ${{ secrets.VULNADVISOR_API_KEY }}
+          API_URL: "http://localhost:8000"
+        run: vulnadvisor scan . --upload
+      - name: Suggest validated fixes on the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: vulnadvisor suggest
